@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TMDC Raffle Roleta</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:linear-gradient(180deg,#bfe6fa 0%,#e8f6fd 60%,#ffffff 100%);color:#14406b;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  header{display:flex;align-items:center;gap:14px;padding:10px 20px;background:linear-gradient(90deg,#4fa8dc,#8fd3f4);color:#fff;box-shadow:0 2px 10px #4fa8dc66}
+  header h1{font-size:22px;margin:0;flex:1}
+  header button{background:none;border:0;color:#fff;font-size:15px;cursor:pointer;padding:6px 10px;border-radius:6px}
+  header button:hover{background:#ffffff1a}
+  main{flex:1;display:flex;min-height:0}
+  #wheelArea{flex:1;display:flex;align-items:center;justify-content:center;position:relative}
+  #wheelWrap{position:relative}
+  canvas{display:block;cursor:pointer;max-width:100%}
+  #pointer{position:absolute;right:-18px;top:50%;transform:translateY(-50%);width:0;height:0;border-top:26px solid transparent;border-bottom:26px solid transparent;border-right:50px solid #1d5a8c;filter:drop-shadow(0 2px 4px #fff)}
+  aside{width:400px;background:#ffffffcc;margin:14px;border-radius:12px;box-shadow:0 4px 20px #4fa8dc44;border:2px solid #cfe9f7;display:flex;flex-direction:column;min-height:0}
+  aside.hidden{display:none}
+  .tabs{display:flex;border-bottom:1px solid #cfe9f7}
+  .tabs div{flex:1;text-align:center;padding:12px;cursor:pointer;font-weight:600;color:#7aa6c4}
+  .tabs div.active{color:#14406b;border-bottom:3px solid #4fa8dc}
+  .badge{background:#4fa8dc;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;margin-left:4px}
+  .tools{display:flex;gap:8px;padding:12px;flex-wrap:wrap}
+  .tools button,.btn{background:#6cc0ea;color:#fff;border:0;padding:8px 12px;border-radius:5px;cursor:pointer;font-size:14px}
+  .tools button:hover,.btn:hover{background:#4fa8dc}
+  .pane{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 12px 12px}
+  textarea{flex:1;width:100%;resize:none;background:#fff;color:#111;font-size:16px;line-height:1.6;padding:10px;border-radius:6px;border:1px solid #cfe9f7;font-family:inherit}
+  label{font-size:14px;display:flex;align-items:center;gap:6px;padding:4px 12px}
+  #overlay{position:fixed;inset:0;background:#14406b99;display:none;align-items:center;justify-content:center;z-index:10}
+  #overlay.show{display:flex}
+  .modal{background:#fff;color:#111;border-radius:10px;min-width:420px;max-width:90vw;overflow:hidden;box-shadow:0 10px 40px #000}
+  .modal .top{padding:14px 20px;color:#fff;font-size:18px;font-weight:600}
+  .modal .name{font-size:42px;font-weight:800;padding:30px 20px;text-align:center;word-break:break-word}
+  .modal .actions{display:flex;justify-content:flex-end;gap:10px;padding:12px 20px;background:#f2f2f2}
+  .modal .actions button{border:0;padding:9px 16px;border-radius:5px;cursor:pointer;font-size:15px}
+  #snow{position:fixed;inset:0;pointer-events:none;z-index:1}
+  header,main{position:relative;z-index:2}
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:20}
+  .settings{padding:12px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+  .settings input[type=range]{width:100%}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎡 TMDC Raffle Roleta</h1>
+  <button onclick="toggleSettings()">⚙ Customize</button>
+  <button onclick="exportList()">💾 Save</button>
+  <button onclick="document.getElementById('fileIn').click()">📂 Open</button>
+  <button onclick="toggleFull()">⛶ Fullscreen</button>
+  <button onclick="togglePanel()">☰ Panel</button>
+  <input type="file" id="fileIn" accept=".txt,.csv" hidden>
+</header>
+<main>
+  <div id="wheelArea">
+    <div id="wheelWrap">
+      <canvas id="wheel" width="800" height="800"></canvas>
+      <div id="pointer"></div>
+    </div>
+  </div>
+  <aside id="panel">
+    <div class="tabs">
+      <div id="tabE" class="active" onclick="showTab('E')">Entries <span class="badge" id="cntE">0</span></div>
+      <div id="tabR" onclick="showTab('R')">Results <span class="badge" id="cntR">0</span></div>
+    </div>
+    <div id="paneE" class="pane" style="padding:0">
+      <div class="tools">
+        <button onclick="shuffle()">🔀 Shuffle</button>
+        <button onclick="sortList()">↕ Sort</button>
+        <button onclick="clearEntries()">🗑 Clear</button>
+      </div>
+      <div class="pane"><textarea id="entries" spellcheck="false"></textarea></div>
+    </div>
+    <div id="paneR" class="pane" style="display:none;padding:0">
+      <div class="tools">
+        <button onclick="sortResults()">↕ Sort</button>
+        <button onclick="exportResults()">💾 Export</button>
+        <button onclick="clearResults()">🗑 Clear</button>
+      </div>
+      <div class="pane"><textarea id="results" readonly></textarea></div>
+    </div>
+    <div id="settings" class="settings" style="display:none;border-top:1px solid #cfe9f7">
+      <b>Settings</b>
+      <label style="padding:0">Spin time: <span id="durV">10</span>s</label>
+      <input type="range" id="dur" min="2" max="30" value="10">
+      <label style="padding:0"><input type="checkbox" id="snd" checked> Sound</label>
+      <label style="padding:0"><input type="checkbox" id="autoRemove"> Auto-remove winner</label>
+      <label style="padding:0">Title: <input id="titleIn" style="flex:1"></label>
+    </div>
+  </aside>
+</main>
+<div id="overlay"><div class="modal">
+  <div class="top" id="mTop">❄️ We have a winner! ❄️</div>
+  <div class="name" id="mName"></div>
+  <div class="actions">
+    <button onclick="closeModal()" style="background:#ddd">Close</button>
+    <button onclick="removeWinner()" style="background:#4fa8dc;color:#fff">Remove</button>
+  </div>
+</div></div>
+<canvas id="confetti"></canvas>
+<canvas id="snow"></canvas>
+
+<script>
+const COLORS=['#ffffff','#a8dcf5','#e3f4fc','#6cc0ea'];
+const DEFAULT=`ALMON ARIZ
+ANGELO AMBULO
+ARCHIE RIOVEROS
+ERIC VARGAS
+FRANCE DEO LOZADA
+JESSIE FAYO
+JOHN FRANCIS MENDOZA
+JOHN FRITZ FLOJO
+JOHN GLENN BUENAVISTA
+JOHN PATRICK BAJADA
+JOMARIE CENTILLO
+MARK CULLO
+MARK JAVIE RIZON
+MICO KLENT TRINIDAD
+MIGUEL VILLAGRACIA JR
+NOEDEN VILLADORE
+REYMARK DEVELOS
+REYMART DAQUIN
+ROLAND MALONDRAS
+ROY BULAQUINA
+ARIANE JOY BASA
+ANGELA VERNAULA
+APRELL JOY DE JUAN`;
+const $=id=>document.getElementById(id);
+const cv=$('wheel'),ctx=cv.getContext('2d');
+const ta=$('entries'),rs=$('results');
+let angle=0,spinning=false,winnerIdx=-1,lastTick=-1,audioCtx=null;
+
+ta.value=localStorage.getItem('roleta_entries')??DEFAULT;
+rs.value=localStorage.getItem('roleta_results')??'';
+$('dur').value=localStorage.getItem('roleta_dur')??10;
+$('snd').checked=localStorage.getItem('roleta_snd')!=='0';
+$('autoRemove').checked=localStorage.getItem('roleta_auto')==='1';
+$('titleIn').value=localStorage.getItem('roleta_title')??'TMDC Raffle Roleta';
+applyTitle();
+
+function names(){return ta.value.split('\n').map(s=>s.trim()).filter(Boolean)}
+function save(){
+  localStorage.setItem('roleta_entries',ta.value);
+  localStorage.setItem('roleta_results',rs.value);
+  localStorage.setItem('roleta_dur',$('dur').value);
+  localStorage.setItem('roleta_snd',$('snd').checked?'1':'0');
+  localStorage.setItem('roleta_auto',$('autoRemove').checked?'1':'0');
+  localStorage.setItem('roleta_title',$('titleIn').value);
+}
+function counts(){$('cntE').textContent=names().length;$('cntR').textContent=rs.value.split('\n').filter(Boolean).length}
+
+function resize(){
+  const a=$('wheelArea');const s=Math.min(a.clientWidth-60,a.clientHeight-30);
+  cv.style.width=cv.style.height=Math.max(200,s)+'px';
+}
+function draw(){
+  const n=names(),W=cv.width,c=W/2,r=c-10;
+  ctx.clearRect(0,0,W,W);
+  ctx.beginPath();ctx.arc(c,c,r+8,0,Math.PI*2);ctx.fillStyle='#7fc8ee';ctx.fill();
+  if(!n.length){ctx.fillStyle='#ccc';ctx.beginPath();ctx.arc(c,c,r,0,Math.PI*2);ctx.fill();}
+  const seg=Math.PI*2/Math.max(n.length,1);
+  const fs=Math.max(10,Math.min(34,seg*r*0.55));
+  n.forEach((name,i)=>{
+    const a0=angle+i*seg;
+    ctx.beginPath();ctx.moveTo(c,c);ctx.arc(c,c,r,a0,a0+seg);ctx.closePath();
+    ctx.fillStyle=(i===n.length-1&&n.length%4===1&&n.length>1)?COLORS[1]:COLORS[i%COLORS.length];
+    ctx.fill();ctx.strokeStyle='#cfe9f7';ctx.lineWidth=2;ctx.stroke();
+    ctx.save();ctx.translate(c,c);ctx.rotate(a0+seg/2);
+    ctx.fillStyle=ctx.fillStyle===COLORS[2]?'#000':'#fff';
+    ctx.fillStyle='#14406b';
+    ctx.font=`bold ${fs}px Segoe UI,Arial`;ctx.textAlign='right';ctx.textBaseline='middle';
+    let t=name,maxW=r*0.68;
+    while(ctx.measureText(t).width>maxW&&t.length>3)t=t.slice(0,-1);
+    if(t!==name)t=t.slice(0,-1)+'…';
+    ctx.fillText(t,r-18,0);ctx.restore();
+  });
+  ctx.beginPath();ctx.arc(c,c,r*0.2,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=6;ctx.strokeStyle='#7fc8ee';ctx.stroke();ctx.font=`${r*0.2}px Segoe UI Emoji`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('❄️',c,c);
+  if(!spinning){
+    ctx.fillStyle='#fff';ctx.strokeStyle='#1d5a8c';ctx.lineWidth=8;ctx.textAlign='center';
+    ctx.font='bold 54px Segoe UI,Arial';
+    ctx.strokeText('Click to spin',c,c-r*0.45);ctx.fillText('Click to spin',c,c-r*0.45);
+    ctx.font='bold 34px Segoe UI,Arial';
+    ctx.strokeText('or press Ctrl+Enter',c,c+r*0.5);ctx.fillText('or press Ctrl+Enter',c,c+r*0.5);
+  }
+}
+// index at pointer (pointer on the right, angle 0)
+function idxAtPointer(){
+  const n=names().length;if(!n)return -1;
+  const seg=Math.PI*2/n;
+  let a=((-angle)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+  return Math.floor(a/seg)%n;
+}
+function tick(){
+  if(!$('snd').checked)return;
+  audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type='square';o.frequency.value=900;g.gain.setValueAtTime(0.08,audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.04);
+  o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+0.05);
+}
+function fanfare(){
+  if(!$('snd').checked)return;
+  audioCtx=audioCtx||new AudioContext();
+  [523,659,784,1047].forEach((f,i)=>{
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime+i*0.13;
+    o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0.2,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.5);
+    o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+0.5);
+  });
+}
+function spin(){
+  const n=names();if(spinning||n.length<1)return;
+  spinning=true;
+  const rnd=new Uint32Array(1);crypto.getRandomValues(rnd);
+  const extra=(rnd[0]/4294967296)*Math.PI*2;
+  const dur=+$('dur').value*1000;
+  const start=angle,total=Math.PI*2*(dur/1000*1.2+4)+extra;
+  const t0=performance.now();
+  (function frame(now){
+    const p=Math.min(1,(now-t0)/dur);
+    const e=1-Math.pow(1-p,4);
+    angle=start+total*e;
+    const idx=idxAtPointer();if(idx!==lastTick){lastTick=idx;tick();}
+    draw();
+    if(p<1)requestAnimationFrame(frame);
+    else{spinning=false;angle%=Math.PI*2;draw();finish();}
+  })(t0);
+}
+function finish(){
+  winnerIdx=idxAtPointer();const n=names();const w=n[winnerIdx];
+  rs.value=(rs.value?rs.value.replace(/\n*$/,'\n'):'')+w;
+  counts();save();
+  $('mName').textContent=w;
+  $('mTop').style.background='linear-gradient(90deg,#4fa8dc,#8fd3f4)';
+  $('overlay').classList.add('show');
+  fanfare();confetti();
+  if($('autoRemove').checked){setTimeout(()=>{},0);}
+}
+function closeModal(){
+  $('overlay').classList.remove('show');
+  if($('autoRemove').checked)removeWinner(true);
+}
+function removeWinner(fromClose){
+  const lines=ta.value.split('\n');let count=-1;
+  for(let i=0;i<lines.length;i++){if(lines[i].trim()){count++;if(count===winnerIdx){lines.splice(i,1);break;}}}
+  ta.value=lines.join('\n');winnerIdx=-1;
+  $('overlay').classList.remove('show');
+  save();counts();draw();
+}
+function shuffle(){const a=names();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}ta.value=a.join('\n');upd()}
+function sortList(){ta.value=names().sort((a,b)=>a.localeCompare(b)).join('\n');upd()}
+function sortResults(){rs.value=rs.value.split('\n').filter(Boolean).sort().join('\n');save()}
+function clearEntries(){if(confirm('Clear all entries?')){ta.value='';upd()}}
+function clearResults(){if(confirm('Clear results?')){rs.value='';save();counts()}}
+function upd(){save();counts();draw()}
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;a.click()}
+function exportList(){download('roleta-entries.txt',names().join('\n'))}
+function exportResults(){download('roleta-results.txt',rs.value)}
+$('fileIn').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{ta.value=t.split(/\r?\n/).map(l=>l.split(',')[0].trim()).filter(Boolean).join('\n');upd()});e.target.value=''};
+function showTab(t){$('tabE').classList.toggle('active',t==='E');$('tabR').classList.toggle('active',t==='R');$('paneE').style.display=t==='E'?'flex':'none';$('paneR').style.display=t==='R'?'flex':'none'}
+function toggleSettings(){const s=$('settings');s.style.display=s.style.display==='none'?'flex':'none';$('panel').classList.remove('hidden');setTimeout(()=>{resize();draw()},0)}
+function togglePanel(){$('panel').classList.toggle('hidden');setTimeout(()=>{resize();draw()},0)}
+function toggleFull(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+function applyTitle(){const t=$('titleIn').value||'Raffle Roleta';document.querySelector('header h1').textContent='🎡 '+t;document.title=t}
+$('dur').oninput=()=>{$('durV').textContent=$('dur').value;save()};$('durV').textContent=$('dur').value;
+$('snd').onchange=$('autoRemove').onchange=save;
+$('titleIn').oninput=()=>{applyTitle();save()};
+ta.addEventListener('input',upd);
+cv.addEventListener('click',spin);
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();spin()}
+  if(e.key==='Escape'&&$('overlay').classList.contains('show'))closeModal();
+});
+// confetti
+const cc=$('confetti'),cx=cc.getContext('2d');let parts=[];
+function confetti(){
+  cc.width=innerWidth;cc.height=innerHeight;
+  for(let i=0;i<250;i++)parts.push({x:Math.random()*cc.width,y:-20-Math.random()*cc.height*0.5,vx:(Math.random()-.5)*4,vy:2+Math.random()*4,s:6+Math.random()*8,r:Math.random()*6,vr:(Math.random()-.5)*.3,c:['#ffffff','#a8dcf5','#6cc0ea','#c0c0c0','#ffd700'][i%5]});
+  if(parts.length<=250)animC();
+}
+function animC(){
+  cx.clearRect(0,0,cc.width,cc.height);
+  parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;cx.save();cx.translate(p.x,p.y);cx.rotate(p.r);cx.fillStyle=p.c;cx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);cx.restore()});
+  parts=parts.filter(p=>p.y<cc.height+20);
+  if(parts.length)requestAnimationFrame(animC);else cx.clearRect(0,0,cc.width,cc.height);
+}
+// snowfall
+const sn=$('snow'),sx=sn.getContext('2d');let flakes=[];
+function sizeSnow(){sn.width=innerWidth;sn.height=innerHeight}
+sizeSnow();for(let i=0;i<120;i++)flakes.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:1+Math.random()*3.5,v:.4+Math.random()*1.2,d:Math.random()*6});
+(function snow(){sx.clearRect(0,0,sn.width,sn.height);sx.fillStyle='#ffffff';sx.shadowColor='#7fc8ee';sx.shadowBlur=4;
+flakes.forEach(f=>{f.y+=f.v;f.d+=.01;f.x+=Math.sin(f.d)*.5;if(f.y>sn.height){f.y=-5;f.x=Math.random()*sn.width}sx.beginPath();sx.arc(f.x,f.y,f.r,0,7);sx.fill()});requestAnimationFrame(snow)})();
+addEventListener('resize',()=>{resize();draw();sizeSnow()});
+resize();counts();draw();
+</script>
+</body>
+</html>
